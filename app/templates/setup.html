@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Set up {{ meta.name }}{% endblock %}
+{% block nav %}{% if checked %}<p class="side"><a href="{{ base }}">Back to {{ meta.name if live else "the report" }}</a></p>{% endif %}{% endblock %}
+{% macro val(x) %}{{ '' if x is none else ('%g' % x) }}{% endmacro %}
+{% block main %}
+<h1>Check the setup</h1>
+<p class="lead">These are guesses from <b>{{ meta.name }}</b>. Correct anything that is wrong, because the results depend on it.</p>
+{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+
+<form method="post">
+<input type="hidden" name="more" value="1">
+{% if not live %}<section>
+  <h2>Time</h2>
+  <div class="fields">
+    <label>Time column
+      <select name="time_col">{% for c in cols %}<option {{ 'selected' if c == cfg.time_col }}>{{ c }}</option>{% endfor %}</select></label>
+    <label>Date style
+      <select name="day_first">
+        <option value="auto">Work it out</option>
+        <option value="day" {{ 'selected' if cfg.day_first is sameas true }}>Day first, 31/12/2026</option>
+        <option value="month" {{ 'selected' if cfg.day_first is sameas false }}>Month first, 12/31/2026</option>
+      </select></label>
+  </div>
+  <p class="hint">Example: {{ peek.get(cfg.time_col, '') }}. There is one reading about every {{ cfg.interval_s|dur }}.</p>
+</section>{% else %}<section>
+  <h2>Machine type</h2>
+  <div class="fields"><label>Type <input name="type" value="{{ live.type }}" maxlength="60"></label></div>
+  <p class="hint">Machines of one type can share a setup. There is one reading about every {{ cfg.interval_s|dur }}.</p>
+</section>{% endif %}
+
+<section>
+  <h2>What the machine is doing</h2>
+  <p class="hint">Normal values are different when a machine is off, idle or loaded. This stops most false alarms.</p>
+  <label class="pick"><input type="radio" name="state_mode" value="signal" {{ 'checked' if cfg.state.mode == 'signal' }}> Work it out from one sensor, such as motor current</label>
+  <div class="fields inset">
+    <label>Sensor
+      <select name="state_signal">{% for c in names if cfg.sensors[c].kind != 'ignore' %}<option {{ 'selected' if c == cfg.state.column }}>{{ c }}</option>{% endfor %}</select></label>
+    <label>Off below <input name="off_below" inputmode="decimal" size="8" value="{{ val(cfg.state.off_below) }}"></label>
+    <label>Loaded above <input name="loaded_above" inputmode="decimal" size="8" value="{{ val(cfg.state.loaded_above) }}"></label>
+  </div>
+  <label class="pick"><input type="radio" name="state_mode" value="column" {{ 'checked' if cfg.state.mode == 'column' }}> The file has a column that says it</label>
+  <div class="fields inset">
+    <label>Column
+      <select name="state_column">{% for c in names %}<option {{ 'selected' if c == cfg.state.column }}>{{ c }}</option>{% endfor %}</select></label>
+    <label>Value that means off <input name="off_value" size="10" value="{{ cfg.state.off_value or '' }}"></label>
+  </div>
+  <label class="pick"><input type="radio" name="state_mode" value="none" {{ 'checked' if cfg.state.mode == 'none' }}> I don't know. Use the same limits all the time</label>
+</section>
+
+<section>
+  <h2>Sensors</h2>
+  <p class="hint">Lowest and highest possible mean what the sensor can truly measure, not what is normal. Leave them empty if you don't know. Compare with is for two sensors that should show the same value. Some loggers write 0 when a reading is missing. Tick the last box for those.</p>
+  <div class="scroll"><table class="edit">
+    <thead><tr><th>Column</th><th>Type</th><th>Unit</th><th>Lowest possible</th><th>Highest possible</th><th>Compare with</th><th>Zero means no reading</th></tr></thead>
+    <tbody>
+    {% for c in names %}{% set s = cfg.sensors[c] %}{% set i = loop.index0 %}
+    <tr>
+      <th scope="row">{{ c }}<small>{{ peek.get(c, '') }}</small></th>
+      <td><select name="kind_{{ i }}" aria-label="Type of {{ c }}">
+        {% for k, t in (('value','Measurement'),('total','Running total'),('switch','On or off'),('ignore','Ignore')) %}<option value="{{ k }}" {{ 'selected' if s.kind == k }}>{{ t }}</option>{% endfor %}
+      </select></td>
+      <td><input name="unit_{{ i }}" size="6" value="{{ s.unit }}" aria-label="Unit of {{ c }}"></td>
+      <td><input name="min_{{ i }}" inputmode="decimal" size="7" value="{{ val(s.min) }}" aria-label="Lowest possible {{ c }}"></td>
+      <td><input name="max_{{ i }}" inputmode="decimal" size="7" value="{{ val(s.max) }}" aria-label="Highest possible {{ c }}"></td>
+      <td><select name="with_{{ i }}" aria-label="Compare {{ c }} with"><option value="">Nothing</option>{% for o in names if o != c %}<option {{ 'selected' if o == s.compare_with }}>{{ o }}</option>{% endfor %}</select></td>
+      <td><input type="checkbox" name="zero_{{ i }}" value="1" {{ 'checked' if s.zero_missing }} aria-label="Zero means no reading for {{ c }}"></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Normal period and timing</h2>
+  <div class="fields">
+    {% if live %}<label>Learn what is normal from <span><input name="learn_days" inputmode="decimal" size="4" value="{{ val(live.learn_days) }}"> days of readings</span></label>
+    {% else %}<label>Learn what is normal from the first <span><input name="learn_pct" inputmode="decimal" size="4" value="{{ val(cfg.learn_pct) }}"> % of the file</span></label>{% endif %}
+    <label>Or pick the normal dates, from <input type="datetime-local" name="normal_from" value="{{ normal[0] }}"></label>
+    <label>to <input type="datetime-local" name="normal_to" value="{{ normal[1] }}"></label>
+    <label>A problem must last <span><input name="hold_s" inputmode="decimal" size="5" value="{{ val(cfg.hold_s) }}"> seconds</span></label>
+    <label>Wait after the machine changes <span><input name="settle_s" inputmode="decimal" size="5" value="{{ val(cfg.settle_s) }}"> seconds</span></label>
+    <label>Join alarms less than <span><input name="group_min" inputmode="decimal" size="4" value="{{ val(cfg.group_min) }}"> minutes apart</span></label>
+  </div>
+  <p class="hint">Choose a normal period when the machine ran well. A problem inside it would be learned as normal.</p>
+  {% if checked %}<label class="pick"><input type="checkbox" name="keep_limits" value="1" checked> Keep the current limits instead of learning them again</label>{% endif %}
+</section>
+
+{% if phase >= 3 %}<section>
+  <h2>Extra checks</h2>
+  <label class="pick"><input type="checkbox" name="expected" value="1" {{ 'checked' if cfg.get('expected', true) }}> Predict each sensor from the others, and tell me when they stop agreeing</label>
+  <h3>Meter balance</h3>
+  <p class="hint">Choose a main meter and every meter under it. You get a message when they no longer add up. Hold Ctrl (or Cmd) to choose more than one.</p>
+  {% set old = cfg.get('balances') or [] %}{% set meters = names|select('in', cfg.sensors)|list %}
+  {% for i in range(old|length + 1) %}{% set b = old[i] if i < old|length else {'main': '', 'subs': [], 'allow_pct': 5} %}
+  <div class="fields">
+    <label>Main meter <select name="main_{{ i }}"><option value="">None</option>{% for c in meters if cfg.sensors[c].kind in ('value', 'total') %}<option {{ 'selected' if c == b.main }}>{{ c }}</option>{% endfor %}</select></label>
+    <label>Meters under it <select name="subs_{{ i }}" multiple size="4">{% for c in meters if cfg.sensors[c].kind in ('value', 'total') %}<option {{ 'selected' if c in b.subs }}>{{ c }}</option>{% endfor %}</select></label>
+    <label>Allowed difference <span><input name="allow_{{ i }}" inputmode="decimal" size="4" value="{{ val(b.allow_pct) }}"> %</span></label>
+  </div>{% endfor %}
+  {% if phase >= 4 %}<h3>Power, for the savings report</h3>
+  <p class="hint">Leave these empty when the machine has a kWh meter. Then the app works them out.</p>
+  {% set kw = cfg.get('power') or {} %}
+  <div class="fields">
+    <label>While loaded <span><input name="kw_loaded" inputmode="decimal" size="6" value="{{ val(kw.get('loaded')) }}"> kW</span></label>
+    <label>While idle <span><input name="kw_idle" inputmode="decimal" size="6" value="{{ val(kw.get('idle')) }}"> kW</span></label>
+  </div>{% endif %}
+</section>{% endif %}
+
+<button class="main" data-busy="Checking the readings…">Check the readings</button>
+</form>
+{% endblock %}

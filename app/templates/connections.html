@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Connections{% endblock %}
+{% block main %}
+<h1>Connections</h1>
+{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+{% if new_key %}<div class="hintbox"><p><b>The new key.</b> Copy it now, because it is not shown again.</p><p><code class="key-text">{{ new_key }}</code></p></div>{% endif %}
+<h2>Keys</h2>
+<p class="hint">Another system sends a key with every request. A key can only do the one thing you choose.</p>
+{% if keys %}<div class="scroll"><table><thead><tr><th>Name</th><th>May</th><th>Machine</th><th>Ends with</th><th>Last used</th><th></th></tr></thead>
+<tbody>{% for k in keys %}<tr><td>{{ k.name }}</td><td>{{ scopes[k.scope] }}</td><td>{{ k.machine or 'All' }}</td><td><code>{{ k.hint }}</code></td><td>{{ k.used|ago }}</td>
+<td class="n"><form action="/connections/key/{{ k.id }}/close" method="post" onsubmit="return confirm('Close this key? The system that uses it stops working.')"><button class="link">Close</button></form></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<form class="fields" action="/connections/key" method="post">
+  <label>Name <input name="name" required maxlength="60"></label>
+  <label>May <select name="scope">{% for k, t in scopes.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></label>
+  <label>Machine <select name="machine"><option value="">All</option>{% for m in machines %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></label>
+  <button class="main">Make a key</button>
+</form>
+<h2>Messages to other systems</h2>
+<p class="hint">Sensor Check sends JSON to an address when something happens. Maintenance software and chat apps can receive it. Every message is signed with the secret, in the header X-Sensor-Check-Signature.</p>
+{% if hooks %}<div class="scroll"><table><thead><tr><th>Name</th><th>Address</th><th>Sends</th><th>Secret</th><th></th></tr></thead>
+<tbody>{% for h in hooks %}<tr><td>{{ h.name }}</td><td class="long">{{ h.url }}</td><td>{% for e in h.events.split(',') %}{{ events[e] }}{{ ', ' if not loop.last }}{% endfor %}</td><td><details><summary>Show</summary><code>{{ h.secret }}</code></details></td>
+<td class="n"><form action="/connections/hook/{{ h.id }}/close" method="post" onsubmit="return confirm('Close this link?')"><button class="link">Close</button></form></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<form class="fields" action="/connections/hook" method="post">
+  <label>Name <input name="name" required maxlength="60"></label>
+  <label>Address <input name="url" type="url" required placeholder="https://" size="36"></label>
+  <fieldset class="ticks"><legend>Sends</legend>{% for e, t in events.items() %}<label class="pick"><input type="checkbox" name="events" value="{{ e }}"> {{ t }}</label>{% endfor %}</fieldset>
+  <button class="main">Add</button>
+</form>
+{% if failed %}<h3>Messages that failed</h3><ul class="plain">{% for f in failed %}<li>{{ f.at|wall|when }}, {{ events[f.event]|lower }}: {{ f.error }}. {{ 'Given up' if f.done else 'It will be tried again' }}</li>{% endfor %}</ul>{% endif %}
+{% endblock %}

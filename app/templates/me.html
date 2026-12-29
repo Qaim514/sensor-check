@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Your account{% endblock %}
+{% block main %}
+<h1>{{ user.name }}</h1>
+<p class="lead">{{ user.email }}, {{ user.role }}.</p>
+{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+<h2>Change your password</h2>
+<form class="stack" method="post">
+  <label>Current password <input name="old" type="password" autocomplete="current-password" required></label>
+  <label>New password <input name="new" type="password" autocomplete="new-password" minlength="10" required></label>
+  <p class="hint">At least 10 characters. You are logged out on your other devices.</p>
+  <button class="main">Change the password</button>
+</form>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ a.machine }}: alarm{% endblock %}
+{% block main %}
+<p class="file"><a href="/machine/{{ a.machine_id }}">{{ a.machine }}</a></p>
+<h1>{{ a.reasons[0].text }}</h1>
+<p class="lead">{{ until(a.start|wall, a.end|wall) }}</p>
+{% for x in a.reasons[1:] %}<p>{{ x.text }}.</p>{% endfor %}
+{% if a.ack_by %}<p>Seen by {{ a.ack_by }} on {{ a.ack_at|wall|when }}.</p>
+{% elif not a.imported %}<form action="/alarm/{{ a.id }}/ack" method="post"><button class="main">I have seen this</button></form><p class="hint">This stops the messages to other people.</p>{% endif %}
+
+<h2>Was it real?</h2>
+{% if a.answer %}<p>{{ 'Real problem' if a.answer == 'real' else 'False alarm' }}{{ ', ' ~ a.answered_by if a.answered_by }}.{{ ' ' ~ a.note if a.note }}</p>{% endif %}
+{% if can_edit %}<form class="acts" action="/alarm/{{ a.id }}/answer" method="post">
+  <input name="note" placeholder="Note (optional)" aria-label="Note" value="{{ a.note or '' }}">
+  <button name="answer" value="real" aria-pressed="{{ 'true' if a.answer == 'real' else 'false' }}">Real problem</button>
+  {% if not a.causes|selectattr(2, 'equalto', 'silent')|list %}<button name="answer" value="false" aria-pressed="{{ 'true' if a.answer == 'false' else 'false' }}">False alarm</button>{% endif %}
+  {% if a.answer %}<button class="link" name="answer" value="clear">Clear</button>{% endif %}
+</form>{% elif not a.answer %}<p>No answer yet.</p>{% endif %}
+
+{% if phase >= 4 %}<h2>Repair ticket</h2>
+{% if a.ticket %}<p><a href="/ticket/{{ a.ticket }}">Open the ticket</a></p>
+{% elif can_edit %}<form class="fields" action="/tickets" method="post">
+  <input type="hidden" name="machine" value="{{ a.machine_id }}"><input type="hidden" name="alarm_id" value="{{ a.id }}">
+  <label>What needs to be done <input name="title" required maxlength="200" size="36"></label>
+  <label>Owner <select name="owner"><option value="">Nobody yet</option>{% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+  <label>Ready by <input type="date" name="due" min="{{ today }}"></label>
+  <button class="main">Make a ticket</button></form>
+{% else %}<p>There is no ticket.</p>{% endif %}{% endif %}
+
+<h2>Messages</h2>
+{% if sent %}<ul class="plain">{% for s in sent %}<li>{{ s.at|wall|when }}, {{ s.to }}: {{ 'sent' if s.ok else 'not sent. ' ~ s.error }}</li>{% endfor %}</ul>
+{% else %}<p>{{ 'This alarm was found in old readings, so nobody was told.' if a.page == 'none' else 'No message was sent yet.' }}</p>{% endif %}
+{% endblock %}

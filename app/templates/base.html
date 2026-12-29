@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Sensor Check{% endblock %}</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='2' fill='%230b5d4b'/><path d='M2 9h3l1.5-5 2.5 9 1.500-4H14' fill='none' stroke='white' stroke-width='1.500'/></svg>">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="bar"><a class="brand" href="/">Sensor Check</a>
+{% if user %}{% if phase >= 2 %}<nav aria-label="Main">
+  {% for href, name in [('/', 'Overview'), ('/alarms', 'Alarms')] + ([('/tickets', 'Tickets'), ('/savings', 'Savings')] if phase >= 4 else []) + ([('/history', 'History')] if can_edit else []) + ([('/connections', 'Connections')] if is_manager and phase >= 4 else []) + ([('/people', 'People'), ('/settings', 'Settings')] if is_manager else []) %}
+  <a href="{{ href }}"{% if request.url.path == href %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
+</nav>{% endif %}
+{% if user.id %}<div class="me"><a href="/me">{{ user.name }}</a><form action="/logout" method="post"><button class="link">Log out</button></form></div>{% endif %}{% endif %}
+</header>
+<main>{% block nav %}{% endblock %}{% block main %}{% endblock %}</main>
+<script>
+document.addEventListener('submit', function (e) {
+  var b = e.submitter;
+  if (!b || !b.dataset.busy) return;
+  setTimeout(function () { b.disabled = true; b.textContent = b.dataset.busy; }, 0);
+});
+window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+</script>
+</body>
+</html>

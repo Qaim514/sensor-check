@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Alarms{% endblock %}
+{% block main %}
+<h1>{% if show == 'answered' %}Answered alarms{% else %}{{ rows|length or 'No' }} open alarm{{ '' if rows|length == 1 else 's' }}{% endif %}</h1>
+<p class="tabs"><a href="/alarms" {{ 'aria-current=page' if show != 'answered' }}>Open</a> <a href="/alarms?show=answered" {{ 'aria-current=page' if show == 'answered' }}>Answered</a></p>
+{% if show != 'answered' and phase >= 4 %}<p class="hint">{% if about.model %}The most likely real alarms are on top. The order was learned from {{ about.answers }} answers.
+{% else %}Alarms that go far over a limit, last long, or were often real before are on top. {% if about.answers >= about.need %}{{ about.answers }} answers were not yet enough to do better than this rule.{% else %}After {{ about.need }} answers the app tries to learn a better order. So far there {{ 'is' if about.answers == 1 else 'are' }} {{ about.answers }}.{% endif %}{% endif %} No alarm is ever hidden.</p>{% endif %}
+{% if rows %}{% set show_machine = true %}{% set back = '/alarms' %}<ol class="list">{% for a in rows %}{% include "_alarm.html" %}{% endfor %}</ol>
+{% else %}<p>{{ 'No alarm has an answer yet.' if show == 'answered' else 'Every healthy reading is inside its limits, or its alarm has an answer.' }}</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ meta.name }}{% endblock %}
+{% block nav %}{% if can_edit %}<p class="side"><a href="/run/{{ meta.id }}/setup">Change setup</a> <a href="#live">Make this a live machine</a></p>{% endif %}{% endblock %}
+{% macro val(x) %}{{ '' if x is none else ('%g' % x) }}{% endmacro %}
+{% macro plural(n, one, many) %}{{ '{:,}'.format(n) }} {{ one if n == 1 else many }}{% endmacro %}
+{% block main %}
+{% set nf = r.faults|length %}{% set nm = r.messages|length %}
+<p class="file">{{ meta.name }}{% if meta.sample %} <span class="tag">Invented data</span>{% endif %}</p>
+<h1>{{ plural(nf, 'sensor problem', 'sensor problems') if nf else 'No sensor problems' }} and {{ plural(nm, 'machine alarm', 'machine alarms') if nm else 'no machine alarms' }} in {{ ((r.end - r.start) / 1e9)|dur }}</h1>
+<p class="lead">
+{%- if r.simple_count > nm %}With one fixed limit for each sensor and no checks, the same readings would have raised {{ plural(r.simple_count, 'alarm', 'alarms') }}. {% endif -%}
+{{ '{:,}'.format(r.rows) }} rows checked, from {{ r.start|when }} to {{ r.end|when }}.</p>
+
+<section class="sheet" aria-label="Map of problems over time">
+  <div id="strip" class="strip"></div>
+  <p class="key"><span class="k fault"></span>Sensor problem <span class="k alarm"></span>Machine alarm <span class="k learn"></span>Learning period <span class="hint noprint">Select any mark to see it on the chart.</span></p>
+</section>
+
+<section class="sheet noprint" id="chart-box">
+  <div class="chart-head">
+    <label>Sensor <select id="sensor">{% for c in r.sensors %}<option value="{{ c }}">{{ c }}</option>{% endfor %}{% if strip.share %}<option value="{{ SHARE }}">{{ SHARE }}</option>{% endif %}</select></label>
+    <button type="button" id="whole">Show the whole period</button>
+    <span id="span" class="hint" aria-live="polite"></span>
+  </div>
+  <div id="chart"></div>
+  <p class="key" id="chart-key"></p>
+</section>
+
+<section id="alarms">
+  <h2>Machine alarms</h2>
+  {% if nm %}
+  <p class="hint">Mark each one. {% if answered.real + answered.false %}So far: {{ answered.real }} real, {{ answered.false }} false. {% endif %}False alarms are used to suggest better limits.</p>
+  <ol class="list">
+  {% for m in r.messages[:SHOWN] %}{% set a = answers.get(m.key) %}
+    <li id="m-{{ m.key }}" class="{{ a.answer if a else '' }}">
+      <div class="time">{{ until(m.start, m.end) }}<small>{{ ((m.end - m.start) / 1e9)|dur }}</small></div>
+      <div class="what">
+        {% for x in m.reasons[:4] %}<p>{{ x.text }}.</p>{% endfor %}
+        {% if m.reasons|length > 4 %}<p class="hint">and {{ m.reasons|length - 4 }} more in the download.</p>{% endif %}
+        {% if a and a.note %}<p class="hint">Note: {{ a.note }}</p>{% endif %}
+        <div class="acts noprint">
+          <button type="button" class="show" data-s="{{ m.reasons[0].sensor }}" data-a="{{ m.start|ms }}" data-b="{{ m.end|ms }}">Show on chart</button>
+          {% if can_edit %}<form action="/run/{{ meta.id }}/answer" method="post">
+            <input type="hidden" name="key" value="{{ m.key }}">
+            <input name="note" placeholder="Note (optional)" aria-label="Note" value="{{ a.note if a else '' }}">
+            <button name="answer" value="real" aria-pressed="{{ 'true' if a and a.answer == 'real' else 'false' }}">Real problem</button>
+            <button name="answer" value="false" aria-pressed="{{ 'true' if a and a.answer == 'false' else 'false' }}">False alarm</button>
+            {% if a %}<button class="link" name="answer" value="clear">Clear</button>{% endif %}
+          </form>{% endif %}
+        </div>
+        {% for h in hints.get(m.key, []) if can_edit %}
+        <div class="hintbox noprint">
+          {% set what = 'the loaded share limit' if h.sensor == SHARE else (h.sensor ~ (' while ' ~ h.state if h.state != 'running' else '')) %}
+          {% if h.blocked %}
+          <p>No limit change is suggested for {{ what }}. {% if h.why == 'leak' %}The machine worked most of the hour, and that is how an air leak looks. A higher limit would hide the next leak.{% else %}It would also hide an alarm you marked as real. A longer hold time in the setup may work better.{% endif %}</p>
+          {% else %}
+          <p>To stop this one, {{ 'raise' if h.side == 'above' else 'lower' }} the {{ 'high' if h.side == 'above' else 'low' }} limit for {{ what }} from {{ h.now|show(h.unit) }} to {{ h.new|show(h.unit) }}.</p>
+          <form action="/run/{{ meta.id }}/approve" method="post">
+            <input type="hidden" name="sensor" value="{{ h.sensor }}"><input type="hidden" name="state" value="{{ h.state }}"><input type="hidden" name="side" value="{{ h.side }}">
+            <button class="main" data-busy="Checking again…">Approve and check again</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </li>
+  {% endfor %}
+  </ol>
+  {% if nm > SHOWN %}<p class="hint">Showing the first {{ SHOWN }} of {{ nm }}. The download has all of them.</p>{% endif %}
+  {% else %}<p>Every healthy reading stayed inside its limits.</p>{% endif %}
+</section>
+
+{% if r.warnings %}
+<section id="early">
+  <h2>Early warnings</h2>
+  <p class="hint">These levels were moving slowly towards a limit. The date is the first day that showed it.</p>
+  <ul class="plain">{% for w in r.warnings %}<li><b>{{ w.start|when }}</b> {{ w.text }}.</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+<section id="faults">
+  <h2>Sensor problems</h2>
+  {% if nf %}
+  <p class="hint">These readings did not raise machine alarms. Check the sensor, its wiring or the data logger.{% if phase >= 3 %} “Meters do not add up” and “Not as expected” are only advice, so they never hold an alarm back.{% endif %}</p>
+  <div class="scroll"><table>
+    <thead><tr><th>When</th><th>Sensor</th><th>Problem</th><th>Details</th><th class="noprint"></th></tr></thead>
+    <tbody>{% for f in r.faults[:SHOWN] %}
+    <tr><td class="t">{{ until(f.start, f.end) }}</td><td>{{ f.sensor }}</td><td><span class="k fault"></span>{{ FAULTS[f.type] }}</td><td>{{ f.text }}</td>
+      <td class="n noprint"><button type="button" class="link show" data-s="{{ '' if f.sensor == ALL else f.sensor }}" data-a="{{ f.start|ms }}" data-b="{{ f.end|ms }}">Show</button></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if nf > SHOWN %}<p class="hint">Showing the first {{ SHOWN }} of {{ nf }}. The download has all of them.</p>{% endif %}
+  {% else %}<p>No missing, frozen, impossible, drifting or wrongly scaled readings were found.</p>{% endif %}
+</section>
+
+<section>
+  <h2>How much of the time each sensor could be trusted</h2>
+  <div class="trust">{% for h in r.health|sort(attribute='trusted') %}
+    <span class="name">{{ h.sensor }}</span><span class="meter" aria-hidden="true"><i style="width:{{ '%.2f' % h.trusted }}%"></i></span><span class="pc">{{ '%.1f' % h.trusted if h.trusted < 99.95 else '100' }}%</span>
+  {% endfor %}</div>
+</section>
+
+{% include "_limits.html" %}
+
+<section class="noprint">
+  <h2>Take it with you</h2>
+  <p class="acts"><button type="button" onclick="print()">Print or save as PDF</button>
+  <a class="button" href="/run/{{ meta.id }}/sensor-problems.csv">Download sensor problems</a>
+  <a class="button" href="/run/{{ meta.id }}/machine-alarms.csv">Download machine alarms</a></p>
+</section>
+{% if can_edit and phase >= 2 %}
+<section id="live" class="noprint">
+  <h2>Make this a live machine</h2>
+  <p class="hint">The setup, limits, answers and the readings from the normal period go with it. New readings can then arrive all day.</p>
+  <form class="fields" action="/run/{{ meta.id }}/machine" method="post">
+    <label>Machine name <input name="name" required maxlength="80"></label>
+    <label>Type <input name="type" list="types" maxlength="60" placeholder="Screw compressor"></label>
+    <datalist id="types">{% for t in types %}<option value="{{ t }}">{% endfor %}</datalist>
+    <button class="main" data-busy="Copying the readings…">Make the machine</button>
+  </form>
+</section>
+{% endif %}
+<p class="hint foot">This report reads old data only. It does not replace the safety alarms on the machine.</p>
+<script>window.RUN = {{ {'api': '/api/run/' ~ meta.id ~ '/series', 'strip': strip, 'all': ALL, 'share': SHARE}|tojson }};</script>
+<script src="/plotly.js" defer></script>
+<script src="/static/report.js" defer></script>
+{% endblock %}

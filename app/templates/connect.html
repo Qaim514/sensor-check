@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Connect {{ m.name }}{% endblock %}
+{% block main %}
+<p class="file"><a href="/machine/{{ m.id }}">{{ m.name }}</a></p>
+<h1>Send readings from {{ m.name }}</h1>
+<p class="lead">The gateway runs near the machine. It reads MQTT, Modbus or CSV files, keeps readings on site when the connection drops, and sends them later.</p>
+{% if key %}
+<div class="hintbox"><p><b>The key for this machine.</b> Copy it now, because it is not shown again.</p><p><code class="key-text">{{ key }}</code></p></div>
+{% else %}
+<form method="post"><button class="main">Make a key for this machine</button></form>
+{% endif %}
+<h2>Set up the gateway</h2>
+<ol class="steps">
+  <li>Copy <code>gateway.example.json</code> to <code>gateway.json</code> on the computer near the machine.</li>
+  <li>Set <code>server</code> to <code>{{ url }}</code> and <code>machine</code> to <code>{{ m.name }}</code>. Put the key in the variable <code>SENSOR_CHECK_KEY</code>.</li>
+  <li>Fill in the MQTT topics or Modbus registers{% if sensors %}, and use these sensor names: {% for s in sensors %}<code>{{ s }}</code>{{ ', ' if not loop.last }}{% endfor %}{% endif %}.</li>
+  <li>Run <code>python gateway.py gateway.json</code>.</li>
+</ol>
+<h2>Or send them yourself</h2>
+<p>Node-RED, a PLC gateway or a script can send the same request. Use a time in UTC, and a reading for every sensor at every interval, even when it did not change.</p>
+<pre>curl {{ url }}/api/ingest -H "Authorization: Bearer {{ key or 'YOUR_KEY' }}" -H "Content-Type: application/json" \
+  -d '{"machine": {{ m.name|tojson }}, "readings": [{"sensor": {{ (sensors[0] if sensors else 'pressure_bar')|tojson }}, "t": "2026-12-28T10:00:00Z", "value": 7.4}]}'</pre>
+<p><a class="button" href="/machine/{{ m.id }}">Go to the machine</a></p>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ x.title }}{% endblock %}
+{% block main %}
+<p class="file"><a href="/machine/{{ x.machine_id }}">{{ x.machine }}</a>{% if x.alarm_id %}, <a href="/alarm/{{ x.alarm_id }}">the alarm</a>{% endif %}</p>
+<h1>{{ x.title }}</h1>
+<form class="stack" method="post"><fieldset {{ 'disabled' if not can_edit }}>
+  <label>What needs to be done <input name="title" required maxlength="200" value="{{ x.title }}"></label>
+  <label>Owner <select name="owner"><option value="">Nobody yet</option>{% for p in people %}<option value="{{ p.id }}" {{ 'selected' if p.id == x.owner_id }}>{{ p.name }}</option>{% endfor %}</select></label>
+  <label>Ready by <input type="date" name="due" value="{{ x.due or '' }}"></label>
+  <label>Status <select name="status">{% for k, t in status.items() %}<option value="{{ k }}" {{ 'selected' if k == x.status }}>{{ t }}</option>{% endfor %}</select></label>
+  <label>What was found or done <textarea name="result" rows="3" maxlength="2000">{{ x.result or '' }}</textarea></label>
+  <label>Hours of stop avoided <input name="stop_hours" inputmode="decimal" size="6" value="{{ '' if x.stop_hours is none else '%g' % x.stop_hours }}"></label>
+  <p class="hint">Only fill this in when the machine would have stopped without this repair. The savings report counts it.</p>
+  {% if can_edit %}<button class="main">Save</button>{% endif %}
+</fieldset></form>
+<h2>What happened</h2>
+<ul class="plain">{% for l in log %}<li>{{ l.at|wall|when }}, {{ l.who }}: {{ l.action|lower }}{{ ', ' ~ l.detail if l.detail }}</li>{% endfor %}</ul>
+{% endblock %}

@@ -1,0 +1,18 @@
+{# one alarm in a list. Needs: a, back #}
+<li id="a-{{ a.id }}" class="{{ a.answer or '' }}">
+  <div class="time">{{ until(a.start|wall, a.end|wall) }}<small>{{ ((a.end - a.start) / 1e3)|dur }}</small></div>
+  <div class="what">
+    {% if show_machine %}<p><a href="/machine/{{ a.machine_id }}">{{ a.machine }}</a></p>{% endif %}
+    {% for x in a.reasons[:4] %}<p>{{ x.text }}.</p>{% endfor %}
+    {% if a.reasons|length > 4 %}<p class="hint">and {{ a.reasons|length - 4 }} more.</p>{% endif %}
+    <p class="hint">{% if a.answer %}{{ 'Real problem' if a.answer == 'real' else 'False alarm' }}{{ ', ' ~ a.answered_by if a.answered_by }}{{ '. Note: ' ~ a.note if a.note }}
+      {%- elif a.ack_by %}Seen by {{ a.ack_by }}{% elif a.page == 'waiting' %}Waiting for someone to see it{% elif a.page == 'nobody' %}<b class="hot">Nobody has answered</b>{% endif %}</p>
+    <div class="acts noprint">
+      {% if chart %}<button type="button" class="show" data-s="{{ a.reasons[0].sensor if a.reasons[0].sensor != ALL }}" data-a="{{ a.start|wall|ms }}" data-b="{{ a.end|wall|ms }}">Show on chart</button>{% endif %}
+      {% if can_edit and not a.answer %}<form action="/alarm/{{ a.id }}/answer" method="post"><input type="hidden" name="back" value="{{ back }}">
+        <input name="note" placeholder="Note (optional)" aria-label="Note">
+        <button name="answer" value="real">Real problem</button>{% if not a.causes|selectattr(2, 'equalto', 'silent')|list %}<button name="answer" value="false">False alarm</button>{% endif %}</form>{% endif %}
+      <a href="/alarm/{{ a.id }}">{{ 'Ticket and messages' if phase >= 4 and (a.ticket or can_edit) else 'Details' }}</a>
+    </div>
+  </div>
+</li>

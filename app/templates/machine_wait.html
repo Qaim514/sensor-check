@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ m.name }}{% endblock %}
+{% block main %}
+<h1>{{ m.name }}</h1>
+{% if m.last_t %}<p class="lead">Readings are arriving, the last one {{ m.last_t|ago }}. The app needs about half an hour of them to guess the setup.</p>
+{% else %}<p class="lead">No readings have arrived yet.</p>{% endif %}
+{% if can_edit %}<p class="acts"><a class="button" href="/machine/{{ m.id }}/connect">Connect it</a>
+{% if is_manager %}<form action="/machine/{{ m.id }}/remove" method="post" onsubmit="return confirm('Remove this machine from the app?')"><button class="link">Remove</button></form>{% endif %}</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Make the first account' if first else 'Log in' }}{% endblock %}
+{% block main %}
+<h1>{{ 'Make the first account' if first else 'Log in' }}</h1>
+{% if first %}<p class="lead">This account is a manager. It can add the other people later.</p>{% endif %}
+{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+<form class="stack" method="post">
+  {% if first %}<label>Name <input name="name" autocomplete="name" required maxlength="60" value="{{ name or '' }}"></label>{% endif %}
+  <label>Email <input name="email" type="email" autocomplete="username" required value="{{ email or '' }}"></label>
+  <label>Password <input name="password" type="password" autocomplete="{{ 'new-password' if first else 'current-password' }}" required {{ 'minlength=10' if first }}></label>
+  {% if first %}<p class="hint">At least 10 characters.</p>{% if code %}<label>Setup code <input name="code" required></label><p class="hint">It is printed where the app was started.</p>{% endif %}{% endif %}
+  <button class="main">{{ 'Make the account' if first else 'Log in' }}</button>
+</form>
+{% endblock %}

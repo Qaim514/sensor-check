@@ -1,0 +1,13 @@
+__pycache__/
+.venv/
+data/
+.pytest_cache/
+.env
+gateway.json
+gateway-buffer.db*
+node_modules/
+web/.next/
+web/out/
+next-env.d.ts
+*.tsbuildinfo
+web/AGENTS.md

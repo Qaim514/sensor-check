@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Savings, {{ rep.name }}{% endblock %}
+{% set cur = rep.site.currency %}
+{% macro money(v) %}{% if v is none %}<span class="hint">not known</span>{% else %}{{ '{:,.0f}'.format(v) }} {{ cur }}{% endif %}{% endmacro %}
+{% macro kwh(v) %}{% if v is none %}<span class="hint">not known</span>{% else %}{{ '{:,.0f}'.format(v) }} kWh{% endif %}{% endmacro %}
+{% block main %}
+<h1>Savings report, {{ rep.name }}</h1>
+<p class="tabs noprint"><a href="/savings?month={{ before }}">Month before</a> {% if rep.whole %}<a href="/savings?month={{ after }}">Month after</a>{% endif %}</p>
+{% if not rep.whole %}<p class="lead">This month is not over, so the numbers still grow.</p>{% endif %}
+{% if rep.site.price_kwh is none or rep.site.stop_cost is none %}<p class="problem">Money needs prices. {% if is_manager %}<a href="/settings">Enter the price of energy and the cost of a stop</a>.{% else %}Ask a manager to enter them.{% endif %}</p>{% endif %}
+{% if rep.rows %}
+<dl class="tiles">
+  <div><dt>Lost to air leaks</dt><dd>{{ money(rep.total.leak_cost) }}</dd><dd class="hint">{{ kwh(rep.total.leak_kwh) }}</dd></div>
+  <div><dt>Used outside working hours</dt><dd>{{ money(rep.total.night_cost) }}</dd><dd class="hint">{{ kwh(rep.total.night_kwh) }}</dd></div>
+  <div><dt>Stops avoided</dt><dd>{{ money(rep.total.stop_value) }}</dd><dd class="hint">{{ '%g' % (rep.total.stop_hours or 0) }} hours</dd></div>
+</dl>
+<div class="scroll"><table>
+  <thead><tr><th>Machine</th><th class="n">Days with readings</th><th class="n">Energy</th><th class="n">Outside working hours</th><th class="n">Air leaks</th><th class="n">Stops avoided</th></tr></thead>
+  <tbody>{% for x in rep.rows %}<tr><td><a href="/machine/{{ x.id }}?days=30">{{ x.machine }}</a>{% if x.why %}<small>{{ x.why|join(', ') }}</small>{% endif %}</td><td class="n">{{ '%.1f' % x.days }}</td><td class="n">{{ kwh(x.kwh) }}</td>
+    <td class="n">{{ kwh(x.night_kwh) }}<small>{{ money(x.night_cost) }}</small></td><td class="n">{{ kwh(x.leak_kwh) }}<small>{{ money(x.leak_cost) }}</small></td>
+    <td class="n">{{ '%g' % x.stop_hours }} hours<small>{% for s in x.stops %}<a href="/ticket/{{ s.id }}">{{ s.title }}</a>{{ ', ' if not loop.last }}{% endfor %}</small></td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p>There are no readings from this month.</p>{% endif %}
+<h2>How this is counted</h2>
+<ul class="plain">
+  <li><b>Air leaks:</b> the extra time a machine was loaded during alarms about loaded time, compared with its normal share, times the extra power. Alarms marked false are left out. Other causes of a high load are counted too.</li>
+  <li><b>Outside working hours:</b> all energy on the meter outside the working hours in the settings. Some of it may be needed.</li>
+  <li><b>Stops avoided:</b> only the hours that a person entered on a finished ticket.</li>
+</ul>
+<p class="acts noprint"><button type="button" onclick="print()">Print or save as PDF</button> <a class="button" href="/savings.csv?month={{ month }}">Download</a></p>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block main %}
+{% macro status(m) %}{% set st = m.status or 'waiting' %}{% if st.startswith('error') %}<span class="st bad">Check stopped</span>
+{%- elif st == 'late' %}<span class="st bad">Wrong or late time</span>{% elif st == 'silent' %}<span class="st bad">No readings</span>{% elif st == 'learning' %}<span class="st">Learning</span>
+{%- elif st == 'running' %}<span class="st good">Watching</span>{% elif st == 'starting' %}<span class="st">Starting</span>{% else %}<span class="st">Waiting for readings</span>{% endif %}{% endmacro %}
+{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+{% if machines %}
+{% set na = machines|sum(attribute='alarms') %}
+<h1>{{ na or 'No' }} open alarm{{ '' if na == 1 else 's' }} on {{ machines|length }} machine{{ '' if machines|length == 1 else 's' }}</h1>
+<div class="scroll"><table>
+  <thead><tr><th>Machine</th><th>Type</th><th>Status</th><th>Last reading</th><th class="n">Open alarms</th>{% if phase >= 3 %}<th class="n">Early warnings</th>{% endif %}<th class="n">Sensor problems now</th></tr></thead>
+  <tbody>{% for m in machines|sort(attribute='alarms', reverse=true) %}
+  <tr><td><a href="/machine/{{ m.id }}">{{ m.name }}</a></td><td>{{ m.type }}</td><td>{{ status(m) }}</td><td>{{ m.last_t|ago }}</td>
+    <td class="n">{% if m.alarms %}<b class="hot">{{ m.alarms }}</b>{% else %}0{% endif %}</td>{% if phase >= 3 %}<td class="n">{{ m.early }}</td>{% endif %}<td class="n">{{ (m.summary or {}).get('faults', 0) }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% if can_edit %}<p class="acts"><a class="button" href="/machines/new">Add machines</a></p>{% endif %}
+<h2>Check a file</h2>
+{% else %}
+<h1>Find the readings you cannot trust, and the alarms that matter</h1>
+<p class="lead">Upload old readings from one machine. You get a list of sensor problems, and machine alarms that only come from healthy sensors.</p>
+{% endif %}
+
+{% if can_edit %}
+<form class="drop" action="/upload" method="post" enctype="multipart/form-data">
+  <label for="file">CSV file with readings</label>
+  <input id="file" type="file" name="file" accept=".csv,.txt,.tsv,text/csv" required>
+  <p class="hint">One row for each time, one column for each sensor, up to {{ max_mb }} MB. The file stays on this computer.</p>
+  <button class="main" data-busy="Reading the file…">Upload and set up</button>
+</form>
+
+<form class="try" action="/sample" method="post">
+  <p>No file ready? The sample is one invented week from an air compressor, with faults planted in it.</p>
+  <button data-busy="Checking the sample…">Try the sample</button>
+</form>
+
+{% if not machines and phase >= 2 %}<p class="acts">Ready for live readings? <a href="/machines/new">Add a machine</a>, or make one from a checked report.</p>{% endif %}
+{% endif %}
+
+{% if runs %}
+<h2>Reports from files</h2>
+<div class="scroll"><table>
+  <thead><tr><th>File</th><th>Readings from</th><th class="n">Sensor problems</th><th class="n">Machine alarms</th><th></th></tr></thead>
+  <tbody>
+  {% for m in runs %}
+  <tr>
+    <td><a href="/run/{{ m.id }}{{ '' if m.done else '/setup' }}">{{ m.name }}</a></td>
+    {% if m.done %}<td>{{ until(m.start, m.end) }}</td><td class="n">{{ m.faults }}</td><td class="n">{{ m.messages }}</td>
+    {% else %}<td colspan="3">Not checked yet</td>{% endif %}
+    <td class="n">{% if can_edit %}<form action="/run/{{ m.id }}/delete" method="post" onsubmit="return confirm('Delete this report and its copy of the file?')"><button class="link">Delete</button></form>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endblock %}

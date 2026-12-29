@@ -1,0 +1,34 @@
+services:
+  db:
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_USER: sensor
+      POSTGRES_DB: sensor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file first}
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sensor"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+  app:
+    build: .
+    environment:
+      SENSOR_CHECK_DB: postgresql://sensor:${POSTGRES_PASSWORD}@db:5432/sensor
+      SENSOR_CHECK_PHASE: ${SENSOR_CHECK_PHASE:-4}
+      SENSOR_CHECK_URL: ${SENSOR_CHECK_URL:-http://127.0.0.1:8000}
+      SENSOR_CHECK_HOSTS: ${SENSOR_CHECK_HOSTS:-localhost,127.0.0.1}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    # only this computer can open it. Put a web server with HTTPS in front before you open it to others
+    ports: ["127.0.0.1:${PORT:-8000}:8000"]
+    volumes: ["files:/srv/data"]
+    depends_on: {db: {condition: service_healthy}}
+    restart: unless-stopped
+volumes:
+  db:
+  files:

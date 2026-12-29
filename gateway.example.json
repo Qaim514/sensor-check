@@ -1,0 +1,32 @@
+{
+  "server": "http://127.0.0.1:8000",
+  "machine": "Compressor 1",
+  "send_every_s": 5,
+  "keep_days": 30,
+  "mqtt": {
+    "host": "192.168.1.10",
+    "port": 1883,
+    "username": "",
+    "tls": false,
+    "topics": {
+      "plant/compressor1/pressure": {"sensor": "air_pressure_bar"},
+      "plant/compressor1/status": [
+        {"sensor": "oil_temperature_C", "field": "oil.temp", "time_field": "ts"},
+        {"sensor": "cooling_fan", "field": "fan"}
+      ]
+    }
+  },
+  "modbus": [
+    {
+      "host": "192.168.1.20",
+      "port": 502,
+      "unit": 1,
+      "every_s": 10,
+      "registers": [
+        {"sensor": "motor_current_A", "address": 100, "type": "uint16", "scale": 0.1},
+        {"sensor": "energy_total_kWh", "address": 200, "type": "uint32", "words": "big", "table": "input"}
+      ]
+    }
+  ],
+  "folder": {"path": "exports", "time_column": "time", "tz": "Asia/Karachi", "separator": ","}
+}

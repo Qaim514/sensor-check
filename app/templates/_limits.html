@@ -1,0 +1,25 @@
+{% macro val(x) %}{{ '' if x is none else ('%g' % x) }}{% endmacro %}
+{% if limited %}
+<section id="limits">
+  <h2>Limits</h2>
+  <p class="hint">{% if learn_text is defined %}{{ learn_text }}{% else %}Learned from {{ learn[0]|when }} to {{ learn[1]|when }}.{% endif %} An empty box means no limit.
+  {% if no_limits %} The machine was {{ no_limits|join(' or ') }} too few times in the normal period to learn a fair limit, so those are empty.{% endif %}</p>
+  <form action="{{ base }}/limits" method="post">
+  <div class="scroll"><table class="edit">
+    <thead><tr><th>Sensor</th>{% for s in states %}<th>{{ 'Always' if s == 'running' and states|length == 1 else s|capitalize }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for c in r.sensors %}{% if c in limited %}{% set i = loop.index0 %}
+    <tr><th scope="row">{{ c }}{% if cfg.sensors[c].unit %}<small>{{ cfg.sensors[c].unit }}</small>{% endif %}</th>
+      {% for s in states %}{% set p = cfg.sensors[c].limits.get(s, [none, none]) %}
+      <td class="pair"><input name="lo_{{ i }}_{{ loop.index0 }}" inputmode="decimal" size="6" value="{{ val(p[0]) }}" aria-label="{{ c }}, {{ s }}, low"> to <input name="hi_{{ i }}_{{ loop.index0 }}" inputmode="decimal" size="6" value="{{ val(p[1]) }}" aria-label="{{ c }}, {{ s }}, high"></td>{% endfor %}</tr>
+    {% endif %}{% endfor %}</tbody>
+  </table></div>
+  {% if strip.share or cfg.share.limit is not none %}<p><label>Alarm when the machine is loaded for more than <input name="share" inputmode="decimal" size="4" value="{{ val(cfg.share.limit) }}">% of an hour</label> <span class="hint">A compressor that is loaded more than usual often has an air leak.</span></p>{% endif %}
+  {% if can_edit %}<p class="noprint"><button data-busy="Checking again…">Save limits and check again</button></p>{% endif %}
+  </form>
+  {% if changes %}
+  <h3>Limit changes</h3>
+  <ul class="plain">{% for x in changes|reverse %}
+    <li>{{ x.sensor }}{{ ', ' ~ x.state if x.state not in ('any', 'running') }}, {{ 'high' if x.side == 'above' else 'low' }} limit: {{ x['from']|show(x.unit) }} to {{ x.to|show(x.unit) }}. {{ 'Approved' if 'answers' in x.why else 'Edited' }}{{ ' by ' ~ x.who if x.who }} on {{ (x.at * 1e9)|when }}{{ ' UTC' if meta is defined }}, {{ 'from ' ~ x.why if 'answers' in x.why else 'by hand' }}.</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endif %}

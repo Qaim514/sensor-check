@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% macro val(x) %}{{ '' if x is none else ('%g' % x) }}{% endmacro %}
+{% block main %}
+<h1>Settings</h1>
+{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}{% if said %}<p class="said" role="status">{{ said }}</p>{% endif %}
+<form action="/settings" method="post">
+<h2>Site</h2>
+<div class="fields"><label>Time zone <select name="tz">{% for z in zones %}<option {{ 'selected' if z == site.tz }}>{{ z }}</option>{% endfor %}</select></label></div>
+{% if phase >= 4 %}<h2>Prices and working hours</h2>
+<div class="fields">
+  <label>Currency <input name="currency" size="5" maxlength="8" value="{{ site.currency }}"></label>
+  <label>Price of 1 kWh <input name="price_kwh" inputmode="decimal" size="7" value="{{ val(site.price_kwh) }}"></label>
+  <label>Cost of one hour of stop <input name="stop_cost" inputmode="decimal" size="9" value="{{ val(site.stop_cost) }}"></label>
+</div>
+<div class="fields">
+  <fieldset class="ticks"><legend>Working days</legend>{% for d in day_names %}<label class="pick"><input type="checkbox" name="work_days" value="{{ loop.index0 }}" {{ 'checked' if loop.index0|string in site.work_days }}> {{ d }}</label>{% endfor %}</fieldset>
+  <label>From <input type="time" name="work_from" value="{{ site.work_from|clock }}"></label>
+  <label>To <input type="time" name="work_to" value="{{ site.work_to|clock }}"></label>
+</div>
+<label class="pick"><input type="checkbox" name="monthly_mail" value="1" {{ 'checked' if site.monthly_mail }}> Email the savings report to all managers at the start of each month</label>{% endif %}
+<h2>Alarm messages</h2>
+<div class="fields">
+  <label>Tell the next person after <span><input name="escalate_min" inputmode="decimal" size="5" value="{{ val(site.escalate_min) }}"> minutes without an answer</span></label>
+  <label>Tell someone when a machine sent nothing for <span><input name="silent_min" inputmode="decimal" size="5" value="{{ val(site.silent_min) }}"> minutes</span></label>
+</div>
+<p><button class="main">Save</button></p>
+</form>
+
+<section id="duty">
+<h2>Who is on duty</h2>
+<p class="hint">The first person gets the message. If they do not answer, the second gets it, and so on. When nobody is planned, the managers get it.</p>
+{% if not mail %}<p class="problem">Email is not set up, so alarm messages cannot be sent. Fill in the SMTP lines in the .env file and start the app again.</p>{% endif %}
+{% if duty %}<div class="scroll"><table><thead><tr><th>Order</th><th>Person</th><th>Days</th><th>Time</th><th></th></tr></thead>
+<tbody>{% for d in duty %}<tr><td>{{ d.step }}</td><td>{{ d.name }}{{ ' (cannot log in)' if not d.active }}</td><td>{% for x in d.days %}{{ day_names[x|int] }} {% endfor %}</td><td>{{ 'All day' if d.from_min == d.to_min else (d.from_min|clock) ~ ' to ' ~ (d.to_min|clock) }}</td>
+<td class="n"><form action="/settings/duty/{{ d.id }}/delete" method="post"><button class="link">Remove</button></form></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<form class="fields" action="/settings/duty" method="post">
+  <label>Person <select name="user">{% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+  <label>Order <select name="step">{% for n in range(1, 5) %}<option>{{ n }}</option>{% endfor %}</select></label>
+  <fieldset class="ticks"><legend>Days</legend>{% for d in day_names %}<label class="pick"><input type="checkbox" name="days" value="{{ loop.index0 }}" checked> {{ d }}</label>{% endfor %}</fieldset>
+  <label>From <input type="time" name="from" value="06:00" required></label>
+  <label>To <input type="time" name="to" value="22:00" required></label>
+  <button class="main">Add</button>
+</form>
+<p class="hint">Use the same time twice for the whole day. A turn may run past midnight.</p>
+<form action="/settings/test-mail" method="post"><button>Send me a test email</button></form>
+</section>
+{% endblock %}

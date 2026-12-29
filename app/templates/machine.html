@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}{{ m.name }}{% endblock %}
+{% block nav %}<p class="side">{% if can_edit %}<a href="{{ base }}/setup">Change setup</a> <a href="{{ base }}/connect">Connection</a>{% endif %}</p>{% endblock %}
+{% block main %}
+{% set st = m.status or 'waiting' %}
+<p class="file">{{ m.type or 'Live machine' }}</p>
+<h1>{{ m.name }}: {{ rows|length or 'no' }} open alarm{{ '' if rows|length == 1 else 's' }}</h1>
+<p class="lead">{% if st.startswith('error') %}The checks have stopped. {{ st[7:] }}
+{%- elif st == 'silent' %}No readings since {{ m.last_t|wall|when }}. Nobody is watching this machine.
+{%- elif st == 'late' %}Readings arrive, but the newest one says {{ m.last_t|wall|when }}. The gateway is catching up, or its clock or time zone is wrong. Until this is right, nobody gets alarm messages for this machine.
+{%- elif st == 'learning' %}Learning what is normal, day {{ [(((m.last_t - m.first_t) / 864e5)|round(1)), m.learn_days]|min }} of {{ '%g' % m.learn_days }}. {{ 'Alarms use copied limits until then.' if cfg.copied_limits else 'Alarms begin after that. Sensor problems already show.' }}
+{%- elif st == 'waiting' %}Waiting for the first live reading. What you see comes from the file.
+{%- else %}Last reading {{ m.last_t|ago }}, checked {{ m.checked|ago }}.{% endif %}</p>
+<p class="tabs">{% for d, t in ranges.items() %}<a href="{{ base }}?days={{ d }}" {{ 'aria-current=page' if d == days }}>{{ t }}</a> {% endfor %}</p>
+
+<section class="sheet" aria-label="Map of problems over time">
+  <div id="strip" class="strip"></div>
+  <p class="key"><span class="k fault"></span>Sensor problem <span class="k alarm"></span>Machine alarm {% if strip.learn > strip.learn0 %}<span class="k learn"></span>Learning period {% endif %}<span class="hint noprint">Select any mark to see it on the chart.</span></p>
+</section>
+<section class="sheet noprint" id="chart-box">
+  <div class="chart-head">
+    <label>Sensor <select id="sensor">{% for c in names %}<option value="{{ c }}">{{ c }}</option>{% endfor %}{% if strip.share %}<option value="{{ SHARE }}">{{ SHARE }}</option>{% endif %}</select></label>
+    <button type="button" id="whole">Show the whole period</button>
+    <span id="span" class="hint" aria-live="polite"></span>
+  </div>
+  <div id="chart"></div>
+  <p class="key" id="chart-key"></p>
+</section>
+
+<section id="alarms">
+  <h2>Open alarms</h2>
+  {% if rows %}<ol class="list">{% set show_machine = false %}{% set chart = true %}{% set back = base %}{% for a in rows[:SHOWN] %}{% include "_alarm.html" %}{% endfor %}</ol>
+  {% else %}<p>There are no open alarms.</p>{% endif %}
+  {% for h in hints if can_edit %}
+  <div class="hintbox noprint">
+    {% set what = 'the loaded share limit' if h.sensor == SHARE else (h.sensor ~ (' while ' ~ h.state if h.state != 'running' else '')) %}
+    {% if h.blocked %}<p>No limit change is suggested for {{ what }}. {% if h.why == 'leak' %}The machine worked most of the hour, and that is how an air leak looks. A higher limit would hide the next leak.{% else %}It would also hide an alarm that was marked as real. A longer hold time in the setup may work better.{% endif %}</p>
+    {% else %}<p>{{ h.count }} false alarm{{ 's' if h.count != 1 }}: {{ 'raise' if h.side == 'above' else 'lower' }} the {{ 'high' if h.side == 'above' else 'low' }} limit for {{ what }} from {{ h.now|show(h.unit) }} to {{ h.new|show(h.unit) }}.</p>
+    <form action="{{ base }}/approve" method="post"><input type="hidden" name="sensor" value="{{ h.sensor }}"><input type="hidden" name="state" value="{{ h.state }}"><input type="hidden" name="side" value="{{ h.side }}">
+      <button class="main">Approve the new limit</button></form>{% endif %}
+  </div>{% endfor %}
+</section>
+
+{% if warnings %}<section id="early">
+  <h2>Early warnings</h2>
+  <ul class="plain">{% for w in warnings %}<li>{{ w.text }}. <span class="hint">First seen {{ w.start|wall|when }}.</span></li>{% endfor %}</ul>
+</section>{% endif %}
+
+<section id="faults">
+  <h2>Sensor problems in this period</h2>
+  {% if faults %}<p class="hint">These readings did not raise machine alarms.{% if phase >= 3 %} “Meters do not add up” and “Not as expected” are only advice, so they never hold an alarm back.{% endif %}</p>
+  <div class="scroll"><table>
+    <thead><tr><th>When</th><th>Sensor</th><th>Problem</th><th>Details</th><th class="noprint"></th></tr></thead>
+    <tbody>{% for f in faults[:SHOWN] %}<tr><td class="t">{{ until(f.began, f.end) }}</td><td>{{ f.sensor }}</td><td><span class="k fault"></span>{{ FAULTS[f.type] }}</td><td>{{ f.text }}</td>
+      <td class="n noprint"><button type="button" class="link show" data-s="{{ '' if f.sensor == ALL else f.sensor }}" data-a="{{ f.start|ms }}" data-b="{{ f.end|ms }}">Show</button></td></tr>{% endfor %}</tbody>
+  </table></div>{% else %}<p>No sensor problems were found.</p>{% endif %}
+</section>
+
+{% if health %}<section>
+  <h2>How much of the last day each sensor could be trusted</h2>
+  <div class="trust">{% for h in health|sort(attribute='trusted') %}
+    <span class="name">{{ h.sensor }}</span><span class="meter" aria-hidden="true"><i style="width:{{ '%.2f' % ([h.trusted, 0]|max) }}%"></i></span><span class="pc">{{ '%.1f' % h.trusted if h.trusted < 99.95 else '100' }}%</span>
+  {% endfor %}</div>
+</section>{% endif %}
+
+{% if m.normal_from is not none %}{% set learn_text = 'Learned from ' ~ (m.normal_from|wall|when) ~ ' to ' ~ (m.normal_to|wall|when) ~ '.' %}{% include "_limits.html" %}{% endif %}
+
+{% if siblings and is_manager or siblings and can_edit %}<section class="noprint">
+  <h2>Other machines of this type</h2>
+  <p>Give {{ siblings|join(', ') }} the same setup. Each one keeps the limits it learned itself.</p>
+  <form action="{{ base }}/copy" method="post" onsubmit="return confirm('Replace the setup of the other machines of this type?')"><button data-busy="Copying…">Copy this setup to them</button></form>
+</section>{% endif %}
+{% if is_manager %}<form class="foot" action="{{ base }}/remove" method="post" onsubmit="return confirm('Remove this machine from the app? Its readings stay in the database.')"><button class="link">Remove this machine</button></form>{% endif %}
+<p class="hint foot">Sensor Check does not replace the safety alarms on the machine.</p>
+<script>window.RUN = {{ {'api': '/api' ~ base ~ '/series?days=' ~ days, 'strip': strip, 'all': ALL, 'share': SHARE}|tojson }};</script>
+<script src="/plotly.js" defer></script>
+<script src="/static/report.js" defer></script>
+{% endblock %}

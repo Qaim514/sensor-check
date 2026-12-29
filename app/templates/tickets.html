@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Repair tickets{% endblock %}
+{% block main %}
+<h1>Repair tickets</h1>
+<p class="tabs"><a href="/tickets" {{ 'aria-current=page' if show != 'done' }}>Open</a> <a href="/tickets?show=done" {{ 'aria-current=page' if show == 'done' }}>Done</a></p>
+{% if rows %}<div class="scroll"><table>
+  <thead><tr><th>Ticket</th><th>Machine</th><th>Owner</th><th>{{ 'Result' if show == 'done' else 'Ready by' }}</th><th>Status</th></tr></thead>
+  <tbody>{% for x in rows %}<tr><td><a href="/ticket/{{ x.id }}">{{ x.title }}</a></td><td><a href="/machine/{{ x.machine_id }}">{{ x.machine }}</a></td><td>{{ x.owner or 'Nobody yet' }}</td>
+    <td>{% if show == 'done' %}{{ x.result or '' }}{% elif x.due %}{{ x.due }}{% if x.due < today %} <b class="hot">late</b>{% endif %}{% endif %}</td><td>{{ status[x.status] }}</td></tr>{% endfor %}</tbody>
+</table></div>{% else %}<p>{{ 'No ticket is done yet.' if show == 'done' else 'There are no open tickets.' }}</p>{% endif %}
+{% if can_edit and machines %}<h2>New ticket</h2>
+<form class="fields" method="post">
+  <label>What needs to be done <input name="title" required maxlength="200" size="36"></label>
+  <label>Machine <select name="machine">{% for m in machines %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></label>
+  <label>Owner <select name="owner"><option value="">Nobody yet</option>{% for p in people %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+  <label>Ready by <input type="date" name="due"></label>
+  <button class="main">Make a ticket</button>
+</form>{% endif %}
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}People{% endblock %}
+{% macro roles(now) %}<select name="role" aria-label="Role">{% for r, t in (('viewer', 'Viewer, can look'), ('engineer', 'Engineer, can answer and change limits'), ('manager', 'Manager, can do everything')) %}<option value="{{ r }}" {{ 'selected' if r == now }}>{{ t }}</option>{% endfor %}</select>{% endmacro %}
+{% block main %}
+<h1>People</h1>
+{% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+<ul class="cards">{% for p in people %}
+<li><div><b>{{ p.name }}</b><small>{{ p.email }}</small></div>
+  <form class="line" action="/people/{{ p.id }}" method="post">{{ roles(p.role) }}
+    <label class="pick"><input type="checkbox" name="active" value="yes" {{ 'checked' if p.active }}> Can log in</label>
+    <input name="password" type="password" autocomplete="new-password" placeholder="New password (optional)" aria-label="New password for {{ p.name }}">
+    <button>Save</button></form></li>
+{% endfor %}</ul>
+<h2>Add a person</h2>
+<form class="fields" action="/people" method="post">
+  <label>Name <input name="name" required maxlength="60"></label>
+  <label>Email <input name="email" type="email" required></label>
+  <label>First password <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+  <label>Role {{ roles('viewer') }}</label>
+  <button class="main">Add</button>
+</form>
+<p class="hint">Give them the first password yourself. They can change it after they log in.</p>
+{% endblock %}

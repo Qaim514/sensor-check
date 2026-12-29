@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+{% block main %}
+<h1>Who changed what</h1>
+{% if items %}<div class="scroll"><table>
+  <thead><tr><th>When</th><th>Who</th><th>What</th><th>Where</th><th>Details</th></tr></thead>
+  <tbody>{% for x in items %}<tr><td class="t">{{ x.at|wall|when }}</td><td>{{ x.who }}</td><td>{{ x.action }}</td><td>{{ x.object }}</td><td>{{ x.detail }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if items|length == 200 %}<p><a href="/history?before={{ items[-1].id }}">Older changes</a></p>{% endif %}
+{% else %}<p>Nothing was changed yet.</p>{% endif %}
+{% endblock %}

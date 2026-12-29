@@ -1,0 +1,6 @@
+-r requirements.txt
+-r requirements-gateway.txt
+pytest
+pytest-xdist
+httpx
+amqtt

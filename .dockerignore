@@ -1,0 +1,9 @@
+.venv
+data
+.env
+.git
+__pycache__
+tests
+gateway.json
+*.db*
+web
